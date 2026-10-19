@@ -124,7 +124,8 @@ def _location_similarity(found_loc, last_seen_loc):
 
 def _calculate_match_score(record, person):
     """
-    Returns a score 0–100 comparing an UnidentifiedRecord to a MissingPerson.
+    Returns a dict with score (0-100) and human-readable reasons
+    comparing an UnidentifiedRecord to a MissingPerson.
     """
     age_score      = _age_overlap(record.estimated_age_min, record.estimated_age_max, person.age)
     gender_score   = _gender_match(record.gender, person.gender)
@@ -138,7 +139,35 @@ def _calculate_match_score(record, person):
         location_score * 30 +
         desc_score     * 15
     )
-    return round(score, 1)
+    score = round(score, 1)
+
+    # Build human-readable reasons (one per contributing factor)
+    reasons = []
+    if age_score >= 1.0:
+        reasons.append("Age range overlaps exactly")
+    elif age_score >= 0.6:
+        reasons.append("Age range is close")
+    elif age_score >= 0.3:
+        reasons.append("Age range partially overlaps")
+
+    if gender_score == 1.0:
+        reasons.append("Same gender")
+    elif gender_score == 0.4:
+        reasons.append("Gender unknown — cannot confirm")
+
+    if location_score >= 1.0:
+        reasons.append("Same location")
+    elif location_score >= 0.75:
+        reasons.append("Very similar location")
+    elif location_score >= 0.3:
+        reasons.append(f"Location similarity {int(location_score * 100)}%")
+
+    if desc_score >= 0.7:
+        reasons.append(f"Strong description match ({int(desc_score * 100)}%)")
+    elif desc_score >= 0.4:
+        reasons.append(f"Partial description match ({int(desc_score * 100)}%)")
+
+    return {"score": score, "reasons": reasons}
 
 
 def _run_matching_and_notify(record):
@@ -153,7 +182,9 @@ def _run_matching_and_notify(record):
     matches_created = 0
 
     for person in active_cases:
-        score = _calculate_match_score(record, person)
+        match_result = _calculate_match_score(record, person)
+        score = match_result["score"]
+        reasons = match_result["reasons"]
         if score < MATCH_THRESHOLD:
             continue
 
@@ -171,14 +202,16 @@ def _run_matching_and_notify(record):
             f"{inst.facility_name}, {inst.city}" if inst else "an institution"
         )
 
+        reasons_str = "; ".join(reasons) if reasons else "Physical characteristics overlap"
+
         notification = Notification(
             user_id=int(person.reported_by),
             notification_type="institutional_match",
-            title=f"Potential match found for {person.full_name}",
+            title=f"Possible match found for {person.full_name}",
             message=(
-                f"An unidentified individual admitted at {facility_label} "
-                f"may match {person.full_name}. "
-                f"Match confidence: {score:.0f}/100. "
+                f"A possible match for {person.full_name} was found at {facility_label}. "
+                f"Confidence: {score:.0f}/100. "
+                f"Reasons: {reasons_str}. "
                 "View the record for details and contact the institution."
             ),
             missing_person_id=person.id,
@@ -359,8 +392,6 @@ def create_unidentified_record():
         "record": record.to_dict(include_institution=True),
         "potential_matches_notified": matches,
     }), 201
-
-
 # ============================================================
 # GET MY INSTITUTION'S RECORDS
 # ============================================================
@@ -498,3 +529,87 @@ def admin_list_records():
         "count": len(records),
         "records": [r.to_dict(include_institution=True) for r in records],
     }), 200
+
+
+# ============================================================
+# ITEM 6 — RECORD STATUS LIFECYCLE (open->identified->closed)
+# ============================================================
+
+VALID_RECORD_TRANSITIONS = {
+    "open": ["identified", "closed"],
+    "identified": ["closed"],
+    "closed": [],
+}
+
+@institution_bp.route("/records/<int:record_id>/status", methods=["PUT"])
+@jwt_required()
+def update_record_status(record_id):
+    """
+    Institution owner can transition status:
+    open -> identified (requires matched_missing_person_id)
+    open -> closed
+    identified -> closed
+    """
+    user_id = int(get_jwt_identity())
+    institution = _get_institution_for_user(user_id)
+    if not institution:
+        return jsonify({"error": "No approved institution profile found"}), 403
+
+    record = UnidentifiedRecord.query.get(record_id)
+    if not record:
+        return jsonify({"error": "Record not found"}), 404
+    if record.institution_id != institution.id:
+        return jsonify({"error": "Not authorized"}), 403
+
+    data = request.get_json(silent=True) or {}
+    new_status = (data.get("status") or "").strip().lower()
+
+    if new_status not in VALID_RECORD_TRANSITIONS.get(record.status, []):
+        return jsonify({
+            "error": f"Invalid status transition: {record.status} -> {new_status}"
+        }), 400
+
+    if new_status == "identified":
+        matched_id = data.get("matched_missing_person_id")
+        if not matched_id:
+            return jsonify({"error": "matched_missing_person_id is required when identifying a record"}), 400
+        person = MissingPerson.query.get(int(matched_id))
+        if not person:
+            return jsonify({"error": "Missing person not found"}), 404
+        record.matched_missing_person_id = int(matched_id)
+
+    record.status = new_status
+    db.session.commit()
+
+    return jsonify({
+        "message": f"Record status updated to {new_status}.",
+        "record": record.to_dict(),
+    }), 200
+
+
+# ============================================================
+# ITEM 11 — DELETE OWN OPEN RECORD
+# ============================================================
+
+@institution_bp.route("/records/<int:record_id>", methods=["DELETE"])
+@jwt_required()
+def delete_record(record_id):
+    """
+    Institution owner can delete a record only if its status is 'open'.
+    """
+    user_id = int(get_jwt_identity())
+    institution = _get_institution_for_user(user_id)
+    if not institution:
+        return jsonify({"error": "No approved institution profile found"}), 403
+
+    record = UnidentifiedRecord.query.get(record_id)
+    if not record:
+        return jsonify({"error": "Record not found"}), 404
+    if record.institution_id != institution.id:
+        return jsonify({"error": "Not authorized"}), 403
+    if record.status != "open":
+        return jsonify({"error": "Only open records can be deleted"}), 400
+
+    db.session.delete(record)
+    db.session.commit()
+    return jsonify({"message": "Record deleted."}), 200

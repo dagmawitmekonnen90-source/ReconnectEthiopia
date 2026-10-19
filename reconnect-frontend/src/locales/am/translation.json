@@ -654,6 +654,44 @@
     "langAm": "አማርኛ"
   },
 
+  "matchReasons": {
+    "possibleMatch": "ሊሆን የሚችል ግጥሚያ",
+    "age": "የዕድሜ ወሰን ይደራረባል",
+    "gender": "ጾታ ይመሳሰላል",
+    "location": "ቦታ ይመሳሰላል",
+    "description": "ፊዚካዊ መግለጫ ይመሳሰላል",
+    "confidence": "ትክክለኛነት: {{score}}/100",
+    "reasons": "ምክንያቶች: {{reasons}}"
+  },
+
+  "institutionRecord": {
+    "confirmMatch": "ግጥሚያ አረጋግጥ",
+    "closeRecord": "ሪከርድ ዝጋ",
+    "deleteRecord": "ሪከርድ ሰርዝ",
+    "deleteConfirm": "ይህን ሪከርድ ሰርዝ ይፈልጋሉ? ይህ ተግባር ሊቀለበስ አይችልም።",
+    "deleting": "እየሰረዙ ነው…",
+    "matchPersonId": "ሊዛመድ ያለው የጠፋ ሰው መታወቂያ",
+    "matchPersonIdPlaceholder": "የጠፋ ሰው መታወቂያ ያስገቡ",
+    "confirmMatchBtn": "ሊሆን የሚችል ግጥሚያ አረጋግጥ",
+    "cancelBtn": "ሰርዝ",
+    "invalidTransition": "ልክ ያልሆነ የሁኔታ ሽግግር።",
+    "statusUpdated": "የሪከርድ ሁኔታ ዘምኗል።",
+    "recordDeleted": "ሪከርዱ ተሰርዟል።"
+  },
+
+  "adminCaseEventsExtra": {
+    "addEvent": "+ ክስተት ጨምር",
+    "addEventTitle": "የጉዳይ ክስተት ጨምር",
+    "fieldMissingPersonId": "የጠፋ ሰው መታወቂያ",
+    "fieldEventType": "ክስተት ዓይነት",
+    "fieldDescription": "መግለጫ",
+    "submitEvent": "ክስተት ጨምር",
+    "submitting": "እየጨመሩ ነው…",
+    "successAdded": "ክስተቱ በተሳካ ሁኔታ ተጨምሯል።",
+    "editEvent": "ክስተት አስተካክል",
+    "savingEdit": "እያስቀመጡ ነው…"
+  },
+
   "adminAccounts": {
     "title": "መለያ አስተዳደር",
     "subtitle": "መለያዎችን ያግዱ፣ ሚናዎችን ያስተዳድሩ፣ እና የተጠቃሚ ሁኔታ ይከልሱ።",

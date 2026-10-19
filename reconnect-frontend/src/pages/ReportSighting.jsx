@@ -12,6 +12,14 @@ function ReportSighting() {
   const location = useLocation();
   const { t } = useTranslation();
 
+  // Item 3 — redirect institution users away (in effect, after hooks)
+  useEffect(() => {
+    try {
+      const u = JSON.parse(localStorage.getItem("user") || "{}");
+      if (u?.role === "institution") navigate("/institutions/dashboard", { replace: true });
+    } catch {}
+  }, []);
+
   const [missingPersons, setMissingPersons] = useState([]);
   const [formData, setFormData] = useState({
     missing_person_id: "", description: "", location: "", sighting_date: "",

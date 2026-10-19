@@ -13,6 +13,14 @@ function ReportMissing() {
   const location = useLocation();
   const { t } = useTranslation();
 
+  // Item 3 — redirect institution users away (in effect, after hooks)
+  useEffect(() => {
+    try {
+      const u = JSON.parse(localStorage.getItem("user") || "{}");
+      if (u?.role === "institution") navigate("/institutions/dashboard", { replace: true });
+    } catch {}
+  }, []);
+
   const [formData, setFormData] = useState({
     full_name: "", age: "", gender: "",
     description: "", last_seen_location: "", last_seen_date: "",

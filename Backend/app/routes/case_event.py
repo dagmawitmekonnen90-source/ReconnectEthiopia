@@ -324,3 +324,81 @@ def admin_delete_case_event(event_id):
     return jsonify({
         "msg": "Case event deleted successfully."
     }), 200
+
+
+# ============================================================
+# ITEM 8 — ADMIN: CREATE CASE EVENT
+# ============================================================
+
+@case_event_bp.route("/admin", methods=["POST"])
+@admin_required()
+def admin_create_case_event():
+    """
+    Admin endpoint to manually add a case event to any missing person case.
+    """
+    data = request.get_json() or {}
+
+    missing_person_id = data.get("missing_person_id")
+    event_type        = (data.get("event_type") or "").strip()
+    description       = (data.get("description") or "").strip()
+
+    if not missing_person_id:
+        return jsonify({"msg": "missing_person_id is required"}), 400
+    if not event_type:
+        return jsonify({"msg": "event_type is required"}), 400
+    if not description:
+        return jsonify({"msg": "description is required"}), 400
+
+    person = MissingPerson.query.get(int(missing_person_id))
+    if not person:
+        return jsonify({"msg": "Missing person not found"}), 404
+
+    from flask_jwt_extended import get_jwt_identity
+    admin_id = int(get_jwt_identity())
+
+    event = CaseEvent(
+        missing_person_id=int(missing_person_id),
+        event_type=event_type,
+        description=description,
+        created_by=admin_id,
+        created_at=datetime.utcnow(),
+    )
+    db.session.add(event)
+    db.session.commit()
+
+    return jsonify({
+        "msg": "Case event added.",
+        "event": {
+            "id": event.id,
+            "missing_person_id": event.missing_person_id,
+            "event_type": event.event_type,
+            "description": event.description,
+            "created_by": event.created_by,
+            "created_at": event.created_at.isoformat(),
+        }
+    }), 201
+
+
+# ============================================================
+# ITEM 8 — ADMIN: EDIT CASE EVENT DESCRIPTION
+# ============================================================
+
+@case_event_bp.route("/admin/<int:event_id>", methods=["PUT"])
+@admin_required()
+def admin_update_case_event(event_id):
+    """Admin can edit description of any case event."""
+    event = CaseEvent.query.get(event_id)
+    if not event:
+        return jsonify({"msg": "Case event not found"}), 404
+
+    data = request.get_json() or {}
+    description = (data.get("description") or "").strip()
+    if not description:
+        return jsonify({"msg": "description is required"}), 400
+
+    event.description = description
+    db.session.commit()
+    return jsonify({"msg": "Event updated.", "event": {
+        "id": event.id,
+        "description": event.description,
+    }}), 200

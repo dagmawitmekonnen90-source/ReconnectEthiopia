@@ -3,7 +3,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
 
 from app.extensions import db
-from app.models import Sighting, MissingPerson, Notification
+from app.models import Sighting, MissingPerson, Notification, User, CaseEvent
 
 
 sighting_bp = Blueprint(
@@ -20,6 +20,12 @@ sighting_bp = Blueprint(
 @sighting_bp.route("", methods=["POST"])
 @jwt_required()
 def create_sighting():
+
+    # ITEM 3 — Block institution users
+    caller_id = get_jwt_identity()
+    caller = User.query.get(int(caller_id))
+    if caller and caller.role == "institution":
+        return jsonify({"error": "Institution accounts cannot submit sighting reports."}), 403
 
     data = request.get_json()
 
@@ -107,6 +113,19 @@ def create_sighting():
         db.session.add(notification)
 
     db.session.commit()
+
+    # ITEM 8 — Auto-create 'sighting_received' case event
+    try:
+        ce = CaseEvent(
+            missing_person_id=int(missing_person_id),
+            event_type="sighting_received",
+            description=f"A sighting was reported at {location}.",
+            created_by=int(caller_id),
+        )
+        db.session.add(ce)
+        db.session.commit()
+    except Exception:
+        pass  # Non-critical
 
     return jsonify({
         "message": "Sighting reported successfully",

@@ -1,0 +1,225 @@
+============================================================
+  RECONNECT ETHIOPIA — IMPLEMENTATION SUMMARY
+  11 Additive Features per Documentation
+============================================================
+
+------------------------------------------------------------
+ITEM 1 — Match reasons next to score
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/routes/institution.py
+  - _calculate_match_score() now returns {"score": float, "reasons": list[str]}
+    instead of just a float. Reasons are human-readable per factor:
+    age, gender, location, description.
+  - _run_matching_and_notify() extracts reasons from the dict and embeds
+    them into the notification message: "Reasons: age range overlaps; ..."
+  - POST /api/institutions/records response unchanged (match count only).
+    Reasons appear in the notification message shown in the bell panel.
+- Backend/app/routes/missing_person.py
+  - GET /api/missing-persons/:id/matches already returned reasons via
+    the existing calculate_match() helper (which already had a reasons
+    field). ALREADY EXISTED for the /matches endpoint.
+- Frontend:
+  - NotificationPanel.jsx: the full message (including reasons string)
+    is already displayed in .notif-item__msg. No separate UI needed.
+- Translation keys added: matchReasons.* (EN + AM)
+
+------------------------------------------------------------
+ITEM 2 — Search/filter query params on GET /api/missing-persons
+------------------------------------------------------------
+STATUS: IMPLEMENTED (backend); ALREADY EXISTED (frontend)
+
+Changes:
+- Backend/app/routes/missing_person.py
+  - get_missing_persons() now reads optional query params:
+    q, gender, status, location, age_group
+  - Filters the SQLAlchemy query server-side before returning results
+- Frontend MissingPersons.jsx: search box and filter controls already
+  existed (client-side filtering). Both now work in parallel — no change
+  to existing frontend behavior needed.
+
+------------------------------------------------------------
+ITEM 3 — Block institution users from missing-person/sighting routes
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/routes/missing_person.py
+  - create_missing_person(): checks caller.role == 'institution', returns 403
+- Backend/app/routes/sighting.py
+  - create_sighting(): checks caller.role == 'institution', returns 403
+- Frontend/src/components/SiteNavbar.jsx
+  - Desktop nav links: "Report Missing" and "Report Sighting" hidden
+    when user.role === 'institution'
+  - Mobile menu: same guard applied
+- Frontend/src/pages/ReportMissing.jsx
+  - useEffect guard redirects institution users to /institutions/dashboard
+- Frontend/src/pages/ReportSighting.jsx
+  - Same useEffect guard
+
+------------------------------------------------------------
+ITEM 4 — Institution record endpoints require approved status
+------------------------------------------------------------
+STATUS: ALREADY EXISTED
+
+All record endpoints (POST /records, GET /records, PUT /records/:id) already
+use _get_institution_for_user() which checks status='approved'. No change needed.
+
+------------------------------------------------------------
+ITEM 5 — notifications.unidentified_record_id as real FK
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/models/notification.py
+  - unidentified_record_id column now has
+    db.ForeignKey("unidentified_records.id"), nullable=True
+- New Alembic migration:
+  94948a678773_add_fk_notification_unidentified_record.py
+  (applied successfully to Neon database)
+
+------------------------------------------------------------
+ITEM 6 — Unidentified record lifecycle open->identified->closed
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/routes/institution.py
+  - New PUT /api/institutions/records/:id/status endpoint
+  - VALID_RECORD_TRANSITIONS dict enforces allowed transitions
+  - open->identified requires matched_missing_person_id
+  - Invalid transitions return 400 {"error": "Invalid status transition: ..."}
+- Frontend/src/pages/InstitutionDashboard.jsx
+  - lifecycle state: lifecycleRecordId, lifecycleAction, matchPersonId,
+    lifecycleSaving, lifecycleErr
+  - openLifecycle(), closeLifecycle(), handleLifecycleSubmit() functions
+  - Record cards show: "Confirm Match" (open), "Close" (open/identified),
+    "Delete" (open) buttons
+  - Modal dialog for identify/close actions with matchPersonId input
+- Frontend/src/pages/InstitutionDashboard.css
+  - .inst-record-actions, .inst-record-btn-*, .inst-modal-* styles
+- Translation keys added: institutionRecord.* (EN + AM)
+
+------------------------------------------------------------
+ITEM 7 — Missing-person status transitions with validation + CaseEvent
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/routes/missing_person.py
+  - Imports CaseEvent from app.models
+  - VALID_STATUS_TRANSITIONS dict in update_missing_person():
+    active -> [under_investigation, closed]
+    under_investigation -> [found, closed]
+    found -> [closed]
+    closed -> []
+  - Invalid transition returns 400
+  - On any status change: auto-creates CaseEvent event_type='status_updated'
+  - When status becomes 'found': also creates event_type='reunited'
+Note: admin_update_missing_person() in admin.py was not modified per
+additive-only rule — it still allows arbitrary status changes.
+The validation applies to the user-facing PUT endpoint only.
+
+------------------------------------------------------------
+ITEM 8 — Admin case event management: POST + auto-creation
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/routes/case_event.py
+  - New POST /api/case-events/admin endpoint (admin only)
+    Fields: missing_person_id, event_type, description
+  - New PUT /api/case-events/admin/:id endpoint (admin only)
+    Fields: description
+- Backend/app/routes/missing_person.py
+  - create_missing_person(): auto-creates 'report_submitted' CaseEvent after commit
+- Backend/app/routes/sighting.py
+  - create_sighting(): auto-creates 'sighting_received' CaseEvent after commit
+- Frontend/src/pages/AdminCaseEvents.jsx
+  - showAddForm state, addForm state, handleAddEvent()
+  - "+ Add Event" button toggle above the toolbar
+  - Form with: missing_person_id input, event_type select, description textarea
+  - Calls POST /api/case-events/admin on submit
+- Frontend/src/pages/AdminCaseEvents.css
+  - .admin-events-add-btn, .admin-events-add-form, .admin-events-add-* styles
+- Translation keys added: adminCaseEventsExtra.* (EN + AM)
+
+------------------------------------------------------------
+ITEM 9 — Logout button everywhere
+------------------------------------------------------------
+STATUS: ALREADY EXISTED
+
+- Dashboard.jsx: has handleLogout() wired to "Sign out" in nav
+- SiteNavbar.jsx: handleLogout() in profile dropdown
+- AdminLayout.jsx: handleLogout() in sidebar "Sign Out" button
+No changes needed.
+
+------------------------------------------------------------
+ITEM 10 — Wording: "Possible match" everywhere
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/routes/institution.py
+  - _run_matching_and_notify(): notification title changed from
+    "Potential match found for {name}" to "Possible match found for {name}"
+- Frontend/src/components/NotificationPanel.jsx
+  - TYPE_META institutional_match label: "Potential Match" -> "Possible Match"
+- Frontend/src/pages/InstitutionDashboard.jsx
+  - Submit success message: "potential match" -> "possible match"
+- Translation keys: matchReasons.possibleMatch = "Possible match" (EN)
+  and Amharic equivalent "ሊሆን የሚችል ግጥሚያ"
+
+------------------------------------------------------------
+ITEM 11 — Institution can delete own open records
+------------------------------------------------------------
+STATUS: IMPLEMENTED
+
+Changes:
+- Backend/app/routes/institution.py
+  - New DELETE /api/institutions/records/:id endpoint
+  - Checks institution ownership + status == 'open'
+  - Returns 400 if status != 'open'
+  - Returns 403 if not owner
+- Frontend/src/pages/InstitutionDashboard.jsx
+  - "Delete Record" button shown on open records
+  - On click: window.confirm -> DELETE request -> remove from local state
+- Translation keys: institutionRecord.deleteRecord, .deleteConfirm,
+  .deleting (EN + AM)
+
+------------------------------------------------------------
+NEW ALEMBIC MIGRATIONS
+------------------------------------------------------------
+
+1. 94948a678773_add_fk_notification_unidentified_record.py
+   - Adds FK constraint fk_notifications_unidentified_record_id
+     on notifications.unidentified_record_id -> unidentified_records.id
+   - Applied to Neon database ✅
+
+------------------------------------------------------------
+NOT IMPLEMENTED (per instructions)
+------------------------------------------------------------
+
+- Real-time notifications (WebSockets)
+- Email/SMS notifications
+- Pagination
+- Password reset
+- Facial/AI photo matching
+
+------------------------------------------------------------
+BUILD VERIFICATION
+------------------------------------------------------------
+
+Backend:
+  python -c "from app import create_app; app = create_app(); print('OK')"
+  → Backend OK ✅
+
+Frontend:
+  npm run build
+  → ✓ 103 modules transformed. built in 1.13s ✅
+
+============================================================
+END OF SUMMARY
+============================================================

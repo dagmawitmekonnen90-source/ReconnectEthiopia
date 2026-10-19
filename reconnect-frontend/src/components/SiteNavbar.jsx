@@ -84,9 +84,13 @@ function SiteNavbar({ variant = "solid" }) {
         <div className="site-navbar__links">
           <Link to="/" className={isActive("/") ? "active" : ""}>{t("nav.home")}</Link>
           <Link to="/missing-persons" className={isActive("/missing-persons") ? "active" : ""}>{t("nav.missingPersons")}</Link>
-          <Link to="/report-missing" className={isActive("/report-missing") ? "active" : ""}>{t("nav.reportMissing")}</Link>
-          <Link to="/report-sighting" className={isActive("/report-sighting") ? "active" : ""}>{t("nav.reportSighting")}</Link>
-          {/* Only show For Institutions if not logged in as institution */}
+          {/* Hide report links for institution users */}
+          {user?.role !== "institution" && (
+            <>
+              <Link to="/report-missing" className={isActive("/report-missing") ? "active" : ""}>{t("nav.reportMissing")}</Link>
+              <Link to="/report-sighting" className={isActive("/report-sighting") ? "active" : ""}>{t("nav.reportSighting")}</Link>
+            </>
+          )}
           {(!isLoggedIn || (user?.role !== "institution" && user?.role !== "admin")) && (
             <Link to="/institutions/register" className={isActive("/institutions") ? "active" : ""}>For Institutions</Link>
           )}
@@ -187,8 +191,12 @@ function SiteNavbar({ variant = "solid" }) {
         <div className="site-navbar__mobile-menu">
           <Link to="/" onClick={() => setMenuOpen(false)} className={isActive("/") ? "active" : ""}>{t("nav.home")}</Link>
           <Link to="/missing-persons" onClick={() => setMenuOpen(false)} className={isActive("/missing-persons") ? "active" : ""}>{t("nav.missingPersons")}</Link>
-          <Link to="/report-missing" onClick={() => setMenuOpen(false)} className={isActive("/report-missing") ? "active" : ""}>{t("nav.reportMissing")}</Link>
-          <Link to="/report-sighting" onClick={() => setMenuOpen(false)} className={isActive("/report-sighting") ? "active" : ""}>{t("nav.reportSighting")}</Link>
+          {user?.role !== "institution" && (
+            <>
+              <Link to="/report-missing" onClick={() => setMenuOpen(false)} className={isActive("/report-missing") ? "active" : ""}>{t("nav.reportMissing")}</Link>
+              <Link to="/report-sighting" onClick={() => setMenuOpen(false)} className={isActive("/report-sighting") ? "active" : ""}>{t("nav.reportSighting")}</Link>
+            </>
+          )}
           {(!isLoggedIn || (user?.role !== "institution" && user?.role !== "admin")) && (
             <Link to="/institutions/register" onClick={() => setMenuOpen(false)}>For Institutions</Link>
           )}

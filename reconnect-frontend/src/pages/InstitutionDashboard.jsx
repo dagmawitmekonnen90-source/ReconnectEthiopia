@@ -29,7 +29,6 @@ export default function InstitutionDashboard() {
   const navigate  = useNavigate();
   const { t }    = useTranslation();
   const token     = localStorage.getItem("access_token");
-
   const [institution, setInstitution] = useState(null);
   const [records, setRecords]         = useState([]);
   const [instLoading, setInstLoading] = useState(true);
@@ -40,6 +39,13 @@ export default function InstitutionDashboard() {
   const [submitErr, setSubmitErr]     = useState("");
   const [saving, setSaving]           = useState(false);
   const [photo, setPhoto]             = useState(null);
+
+  // Item 6 — lifecycle state
+  const [lifecycleRecordId, setLifecycleRecordId] = useState(null);
+  const [lifecycleAction, setLifecycleAction]     = useState(null); // "identify"|"close"|"delete"
+  const [matchPersonId, setMatchPersonId]         = useState("");
+  const [lifecycleSaving, setLifecycleSaving]     = useState(false);
+  const [lifecycleErr, setLifecycleErr]           = useState("");
 
   const [form, setForm] = useState({
     estimated_age_min: "",
@@ -96,6 +102,61 @@ export default function InstitutionDashboard() {
     setSubmitErr("");
   };
 
+  // Item 6 — lifecycle handlers
+  const openLifecycle = (rec, action) => {
+    setLifecycleRecordId(rec.id);
+    setLifecycleAction(action);
+    setMatchPersonId("");
+    setLifecycleErr("");
+  };
+
+  const closeLifecycle = () => {
+    setLifecycleRecordId(null);
+    setLifecycleAction(null);
+    setLifecycleErr("");
+  };
+
+  const handleLifecycleSubmit = async () => {
+    setLifecycleSaving(true);
+    setLifecycleErr("");
+    try {
+      if (lifecycleAction === "delete") {
+        if (!window.confirm(t("institutionRecord.deleteConfirm"))) { setLifecycleSaving(false); return; }
+        const res = await fetch(`${API}/api/institutions/records/${lifecycleRecordId}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to delete.");
+        setRecords(prev => prev.filter(r => r.id !== lifecycleRecordId));
+        setSubmitMsg(t("institutionRecord.recordDeleted"));
+        closeLifecycle();
+        return;
+      }
+
+      const body = { status: lifecycleAction === "identify" ? "identified" : "closed" };
+      if (lifecycleAction === "identify") {
+        if (!matchPersonId) { setLifecycleErr(t("institutionRecord.matchPersonId") + " is required."); setLifecycleSaving(false); return; }
+        body.matched_missing_person_id = parseInt(matchPersonId);
+      }
+
+      const res = await fetch(`${API}/api/institutions/records/${lifecycleRecordId}/status`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update status.");
+      setRecords(prev => prev.map(r => r.id === lifecycleRecordId ? data.record : r));
+      setSubmitMsg(t("institutionRecord.statusUpdated"));
+      closeLifecycle();
+    } catch (err) {
+      setLifecycleErr(err.message);
+    } finally {
+      setLifecycleSaving(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -115,7 +176,7 @@ export default function InstitutionDashboard() {
       if (!res.ok) throw new Error(data.error || "Submission failed.");
 
       setSubmitMsg(
-        `Record submitted. ${data.potential_matches_notified} potential match notification(s) sent.`
+        `Record submitted. ${data.potential_matches_notified} possible match notification(s) sent.`
       );
       setRecords(prev => [data.record, ...prev]);
       setShowForm(false);
@@ -344,6 +405,27 @@ export default function InstitutionDashboard() {
                       {rec.physical_description && (
                         <p className="inst-record-desc">{rec.physical_description}</p>
                       )}
+                      {/* Item 6 — lifecycle buttons */}
+                      <div className="inst-record-actions">
+                        {rec.status === "open" && (
+                          <button className="inst-record-btn inst-record-btn--identify"
+                            onClick={() => openLifecycle(rec, "identify")}>
+                            {t("institutionRecord.confirmMatch")}
+                          </button>
+                        )}
+                        {(rec.status === "open" || rec.status === "identified") && (
+                          <button className="inst-record-btn inst-record-btn--close"
+                            onClick={() => openLifecycle(rec, "close")}>
+                            {t("institutionRecord.closeRecord")}
+                          </button>
+                        )}
+                        {rec.status === "open" && (
+                          <button className="inst-record-btn inst-record-btn--delete"
+                            onClick={() => openLifecycle(rec, "delete")}>
+                            {t("institutionRecord.deleteRecord")}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -353,6 +435,36 @@ export default function InstitutionDashboard() {
 
         </main>
       )}
+
+      {/* Item 6 — lifecycle modal */}
+      {lifecycleRecordId && lifecycleAction !== "delete" && (
+        <div className="inst-modal-overlay" onClick={closeLifecycle}>
+          <div className="inst-modal" onClick={e => e.stopPropagation()}>
+            <h3>{lifecycleAction === "identify" ? t("institutionRecord.confirmMatch") : t("institutionRecord.closeRecord")}</h3>
+            {lifecycleAction === "identify" && (
+              <div className="inst-modal-field">
+                <label>{t("institutionRecord.matchPersonId")}</label>
+                <input
+                  type="number"
+                  placeholder={t("institutionRecord.matchPersonIdPlaceholder")}
+                  value={matchPersonId}
+                  onChange={e => setMatchPersonId(e.target.value)}
+                />
+              </div>
+            )}
+            {lifecycleErr && <p className="inst-modal-error">{lifecycleErr}</p>}
+            <div className="inst-modal-actions">
+              <button className="inst-dash-btn inst-dash-btn--ghost" onClick={closeLifecycle} disabled={lifecycleSaving}>
+                {t("institutionRecord.cancelBtn")}
+              </button>
+              <button className="inst-dash-btn" onClick={handleLifecycleSubmit} disabled={lifecycleSaving}>
+                {lifecycleSaving ? "…" : (lifecycleAction === "identify" ? t("institutionRecord.confirmMatchBtn") : t("institutionRecord.closeRecord"))}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

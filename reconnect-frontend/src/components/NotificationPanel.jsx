@@ -7,7 +7,7 @@ const API = API_BASE;
 
 const TYPE_META = {
   sighting_reported:   { icon: "👁", color: "#4db8af", label: "New Sighting" },
-  institutional_match: { icon: "🏥", color: "#d4a017", label: "Potential Match" },
+  institutional_match: { icon: "🏥", color: "#d4a017", label: "Possible Match" },
 };
 
 export default function NotificationPanel() {
@@ -164,8 +164,7 @@ export default function NotificationPanel() {
                     <strong className="notif-item__title">{n.title}</strong>
                     <p className="notif-item__msg">{n.message}</p>
                     <small className="notif-item__time">{formatTime(n.created_at)}</small>
-                  </div>
-                  <button
+                  </div>                  <button
                     className="notif-item__delete"
                     onClick={(e) => deleteNotif(n.id, e)}
                     aria-label="Dismiss"

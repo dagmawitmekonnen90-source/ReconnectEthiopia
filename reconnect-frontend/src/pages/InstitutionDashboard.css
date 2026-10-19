@@ -259,3 +259,112 @@
 [data-theme="dark"] .inst-form-field textarea { background: #151e1d; border-color: #2a3836; color: #d4cfc5; }
 [data-theme="dark"] .inst-record-row { border-bottom-color: #2a3836; }
 [data-theme="dark"] .inst-dash-state--empty { background: #1c2827; border-color: #2a3836; }
+
+/* ---- Item 6: lifecycle buttons on record cards ---- */
+.inst-record-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #2a3836);
+}
+
+.inst-record-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.inst-record-btn:hover { opacity: 0.8; }
+
+.inst-record-btn--identify {
+  background: rgba(115, 210, 180, 0.15);
+  color: #73D2B4;
+  border: 1px solid rgba(115, 210, 180, 0.3);
+}
+
+.inst-record-btn--close {
+  background: rgba(229, 197, 106, 0.15);
+  color: #E5C56A;
+  border: 1px solid rgba(229, 197, 106, 0.3);
+}
+
+.inst-record-btn--delete {
+  background: rgba(220, 80, 80, 0.12);
+  color: #f0a0a0;
+  border: 1px solid rgba(220, 80, 80, 0.25);
+}
+
+/* ---- Item 6: lifecycle modal ---- */
+.inst-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.inst-modal {
+  background: #1B2925;
+  border: 1px solid #2a3836;
+  border-radius: 14px;
+  padding: 28px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.inst-modal h3 {
+  margin: 0 0 18px;
+  color: #F4F7F5;
+  font-size: 18px;
+}
+
+.inst-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.inst-modal-field label {
+  color: #A3B5AE;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inst-modal-field input {
+  padding: 10px 12px;
+  background: #263632;
+  border: 1px solid #2a3836;
+  border-radius: 8px;
+  color: #F4F7F5;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.inst-modal-field input:focus { border-color: #73D2B4; }
+
+.inst-modal-error {
+  color: #f0a0a0;
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+
+.inst-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}

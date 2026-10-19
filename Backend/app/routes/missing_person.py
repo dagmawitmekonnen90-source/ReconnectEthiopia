@@ -16,7 +16,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from werkzeug.utils import secure_filename
 
 from app.extensions import db
-from app.models import MissingPerson
+from app.models import MissingPerson, User, CaseEvent
 
 
 missing_person_bp = Blueprint(
@@ -502,6 +502,13 @@ def create_missing_person():
     user_id = get_jwt_identity()
 
     # --------------------------------------------------------
+    # ITEM 3 — Block institution users
+    # --------------------------------------------------------
+    caller = User.query.get(int(user_id))
+    if caller and caller.role == "institution":
+        return jsonify({"error": "Institution accounts cannot submit missing-person reports."}), 403
+
+    # --------------------------------------------------------
     # SUPPORT BOTH JSON AND FORM-DATA
     # --------------------------------------------------------
 
@@ -615,6 +622,19 @@ def create_missing_person():
             "error": str(e)
         }), 500
 
+    # ITEM 8 — Auto-create 'report_submitted' case event
+    try:
+        event = CaseEvent(
+            missing_person_id=missing_person.id,
+            event_type="report_submitted",
+            description=f"Missing person report submitted for {missing_person.full_name}.",
+            created_by=int(user_id),
+        )
+        db.session.add(event)
+        db.session.commit()
+    except Exception:
+        pass  # Non-critical
+
     return jsonify({
         "msg": "Missing person reported successfully.",
         "missing_person": serialize_missing_person(missing_person)
@@ -655,10 +675,37 @@ def get_my_missing_persons():
     methods=["GET"]
 )
 def get_missing_persons():
+    # --------------------------------------------------------
+    # ITEM 2 — Optional server-side query filters
+    # --------------------------------------------------------
+    q        = request.args.get("q", "").strip()
+    gender   = request.args.get("gender", "").strip().lower()
+    status   = request.args.get("status", "").strip().lower()
+    location = request.args.get("location", "").strip().lower()
+    age_group = request.args.get("age_group", "").strip().lower()
 
-    missing_persons = MissingPerson.query.order_by(
-        MissingPerson.created_at.desc()
-    ).all()
+    query = MissingPerson.query
+
+    if q:
+        like = f"%{q}%"
+        query = query.filter(
+            MissingPerson.full_name.ilike(like) |
+            MissingPerson.last_seen_location.ilike(like) |
+            MissingPerson.description.ilike(like)
+        )
+    if gender:
+        query = query.filter(MissingPerson.gender.ilike(gender))
+    if status:
+        query = query.filter(MissingPerson.status == status)
+    if location:
+        query = query.filter(MissingPerson.last_seen_location.ilike(f"%{location}%"))
+    if age_group:
+        AGE_MAP = {"child": (0, 12), "teen": (13, 17), "adult": (18, 59), "senior": (60, 150)}
+        if age_group in AGE_MAP:
+            lo, hi = AGE_MAP[age_group]
+            query = query.filter(MissingPerson.age >= lo, MissingPerson.age <= hi)
+
+    missing_persons = query.order_by(MissingPerson.created_at.desc()).all()
 
     return jsonify([
         serialize_missing_person(person)
@@ -873,8 +920,15 @@ def update_missing_person(person_id):
                 }), 400
 
     # --------------------------------------------------------
-    # UPDATE STATUS
+    # UPDATE STATUS — ITEM 7 (valid transitions + auto CaseEvent)
     # --------------------------------------------------------
+
+    VALID_STATUS_TRANSITIONS = {
+        "active": ["under_investigation", "closed"],
+        "under_investigation": ["found", "closed"],
+        "found": ["closed"],
+        "closed": [],
+    }
 
     if "status" in data:
 
@@ -888,7 +942,35 @@ def update_missing_person(person_id):
                 )
             }), 400
 
+        allowed_next = VALID_STATUS_TRANSITIONS.get(missing_person.status, [])
+        if status not in allowed_next:
+            return jsonify({
+                "msg": f"Invalid status transition: {missing_person.status} -> {status}"
+            }), 400
+
+        old_status = missing_person.status
         missing_person.status = status
+
+        # Auto CaseEvent on status change
+        try:
+            event = CaseEvent(
+                missing_person_id=missing_person.id,
+                event_type="status_updated",
+                description=f"Status changed from {old_status} to {status}.",
+                created_by=current_user_id,
+            )
+            db.session.add(event)
+            # Extra 'reunited' event when status becomes 'found'
+            if status == "found":
+                reunited_event = CaseEvent(
+                    missing_person_id=missing_person.id,
+                    event_type="reunited",
+                    description="Person has been reported found.",
+                    created_by=current_user_id,
+                )
+                db.session.add(reunited_event)
+        except Exception:
+            pass  # Non-critical
 
     # --------------------------------------------------------
     # UPDATE PHOTO

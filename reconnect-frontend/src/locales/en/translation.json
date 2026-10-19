@@ -654,6 +654,44 @@
     "langAm": "አማርኛ"
   },
 
+  "matchReasons": {
+    "possibleMatch": "Possible match",
+    "age": "Age range overlaps",
+    "gender": "Same gender",
+    "location": "Similar location",
+    "description": "Description similarity",
+    "confidence": "Confidence: {{score}}/100",
+    "reasons": "Reasons: {{reasons}}"
+  },
+
+  "institutionRecord": {
+    "confirmMatch": "Confirm Match",
+    "closeRecord": "Close Record",
+    "deleteRecord": "Delete Record",
+    "deleteConfirm": "Are you sure you want to delete this record? This action cannot be undone.",
+    "deleting": "Deleting…",
+    "matchPersonId": "Missing Person ID to match",
+    "matchPersonIdPlaceholder": "Enter the missing person's ID",
+    "confirmMatchBtn": "Confirm Possible Match",
+    "cancelBtn": "Cancel",
+    "invalidTransition": "Invalid status transition.",
+    "statusUpdated": "Record status updated.",
+    "recordDeleted": "Record deleted."
+  },
+
+  "adminCaseEventsExtra": {
+    "addEvent": "+ Add Event",
+    "addEventTitle": "Add Case Event",
+    "fieldMissingPersonId": "Missing Person ID",
+    "fieldEventType": "Event Type",
+    "fieldDescription": "Description",
+    "submitEvent": "Add Event",
+    "submitting": "Adding…",
+    "successAdded": "Case event added successfully.",
+    "editEvent": "Edit Event",
+    "savingEdit": "Saving…"
+  },
+
   "adminAccounts": {
     "title": "Account Management",
     "subtitle": "Ban accounts, manage roles, and review user status.",

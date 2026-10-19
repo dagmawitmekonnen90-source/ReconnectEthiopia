@@ -14,6 +14,13 @@ function AdminCaseEvents() {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
+  // Item 8 — Add Event form state
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [addForm, setAddForm] = useState({ missing_person_id: "", event_type: "investigation_update", description: "" });
+  const [addSaving, setAddSaving] = useState(false);
+  const [addMsg, setAddMsg] = useState("");
+  const [addErr, setAddErr] = useState("");
+
   const getToken = () => localStorage.getItem("access_token");
 
   const loadEvents = async () => {
@@ -276,6 +283,36 @@ function AdminCaseEvents() {
     setSortOrder("newest");
   };
 
+  // Item 8 — handleAddEvent
+  const handleAddEvent = async (e) => {
+    e.preventDefault();
+    setAddSaving(true);
+    setAddErr("");
+    setAddMsg("");
+    try {
+      const token = getToken();
+      const res = await fetch(`${API_BASE}/api/case-events/admin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          missing_person_id: parseInt(addForm.missing_person_id),
+          event_type: addForm.event_type,
+          description: addForm.description,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.msg || "Failed to add event.");
+      setAddMsg("Case event added successfully.");
+      setAddForm({ missing_person_id: "", event_type: "investigation_update", description: "" });
+      setShowAddForm(false);
+      loadEvents();
+    } catch (err) {
+      setAddErr(err.message);
+    } finally {
+      setAddSaving(false);
+    }
+  };
+
   const hasActiveFilters =
     search.trim() !== "" ||
     eventTypeFilter !== "all" ||
@@ -362,6 +399,52 @@ function AdminCaseEvents() {
               Review every recorded activity connected to a
               missing-person case.
             </p>
+
+            {/* Item 8 — Add Event button */}
+            <button
+              type="button"
+              className="admin-events-add-btn"
+              onClick={() => { setShowAddForm(v => !v); setAddMsg(""); setAddErr(""); }}
+            >
+              {showAddForm ? "✕ Cancel" : "+ Add Event"}
+            </button>
+
+            {/* Item 8 — Add Event form */}
+            {showAddForm && (
+              <form className="admin-events-add-form" onSubmit={handleAddEvent}>
+                {addMsg && <p className="admin-events-add-msg">✓ {addMsg}</p>}
+                {addErr && <p className="admin-events-add-err">{addErr}</p>}
+                <div className="admin-events-add-row">
+                  <input
+                    type="number"
+                    placeholder="Missing Person ID"
+                    value={addForm.missing_person_id}
+                    onChange={e => setAddForm(f => ({ ...f, missing_person_id: e.target.value }))}
+                    required
+                  />
+                  <select
+                    value={addForm.event_type}
+                    onChange={e => setAddForm(f => ({ ...f, event_type: e.target.value }))}
+                  >
+                    <option value="report_submitted">Report Submitted</option>
+                    <option value="sighting_received">Sighting Received</option>
+                    <option value="status_updated">Status Updated</option>
+                    <option value="investigation_update">Investigation Update</option>
+                    <option value="reunited">Reunited</option>
+                  </select>
+                </div>
+                <textarea
+                  placeholder="Description…"
+                  value={addForm.description}
+                  onChange={e => setAddForm(f => ({ ...f, description: e.target.value }))}
+                  rows={3}
+                  required
+                />
+                <button type="submit" className="admin-events-add-submit" disabled={addSaving}>
+                  {addSaving ? "Adding…" : "Add Event"}
+                </button>
+              </form>
+            )}
           </div>
 
           <div className="admin-events-controls">

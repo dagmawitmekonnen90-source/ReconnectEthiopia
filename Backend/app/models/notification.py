@@ -41,7 +41,8 @@ class Notification(db.Model):
     # For institutional match notifications
     unidentified_record_id = db.Column(
         db.Integer,
-        nullable=True   # FK added after UnidentifiedRecord table exists
+        db.ForeignKey("unidentified_records.id"),
+        nullable=True
     )
 
     is_read = db.Column(db.Boolean, nullable=False, default=False)

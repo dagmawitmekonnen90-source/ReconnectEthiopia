@@ -1655,3 +1655,78 @@
 .admin-shell .admin-events-modal-footer {
   border-top-color: #2a3836;
 }
+
+/* ---- Item 8: Add Event form ---- */
+.admin-events-add-btn {
+  margin-top: 14px;
+  padding: 8px 16px;
+  background: rgba(115, 210, 180, 0.12);
+  border: 1px solid rgba(115, 210, 180, 0.3);
+  border-radius: 8px;
+  color: #73D2B4;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.admin-events-add-btn:hover { background: rgba(115, 210, 180, 0.2); }
+
+.admin-events-add-form {
+  margin-top: 16px;
+  padding: 18px;
+  background: #263632;
+  border: 1px solid #2a3836;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-events-add-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-events-add-form input,
+.admin-events-add-form select,
+.admin-events-add-form textarea {
+  flex: 1;
+  min-width: 140px;
+  padding: 9px 12px;
+  background: #1B2925;
+  border: 1px solid #2a3836;
+  border-radius: 7px;
+  color: #F4F7F5;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.admin-events-add-form input:focus,
+.admin-events-add-form select:focus,
+.admin-events-add-form textarea:focus { border-color: #73D2B4; }
+
+.admin-events-add-form input::placeholder,
+.admin-events-add-form textarea::placeholder { color: #A3B5AE; }
+
+.admin-events-add-submit {
+  align-self: flex-end;
+  padding: 9px 20px;
+  background: #0F766E;
+  border: none;
+  border-radius: 8px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-events-add-submit:hover { background: #0B5A54; }
+.admin-events-add-submit:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.admin-events-add-msg { margin: 0; color: #73D2B4; font-size: 12px; }
+.admin-events-add-err { margin: 0; color: #f0a0a0; font-size: 12px; }
