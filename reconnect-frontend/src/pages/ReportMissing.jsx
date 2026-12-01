@@ -1,5 +1,5 @@
 import API_BASE from "../api.js";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import GlobalControls from "../components/GlobalControls";
